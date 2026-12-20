@@ -154,15 +154,23 @@ startButton.onclick = async function() {
     video.srcObject = stream;
     await video.play();
 
-    camera = new Camera(video, {
-      onFrame: async () => {
-        await tracker.send({image: video});
-      },
-      width: 640,
-      height: 480
-    });
+    
+async function processFrames() {
+  if (video.readyState >= 2 && !processing) {
+    processing = true;
+    try {
+      await tracker.send({image: video});
+    } catch (e) {
+      console.log(e);
+    }
+    processing = false;
+  }
+  requestAnimationFrame(processFrames);
+}
 
-    await camera.start();
+let processing = false;
+processFrames();
+
 
     statusText.textContent = "🔥 CAMERA ACTIVE!";
     startButton.textContent = "CAMERA STARTED";
