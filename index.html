@@ -1,0 +1,178 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ninja Jutsu Game</title>
+
+<style>
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: #080d1c;
+  color: white;
+  font-family: Arial, sans-serif;
+  text-align: center;
+}
+h1 { color: #ff8a20; margin-top: 25px; }
+p { color: #b9c7e8; }
+.box {
+  margin: 15px;
+  padding: 15px;
+  background: #151e35;
+  border-radius: 15px;
+}
+.camera {
+  position: relative;
+  width: 100%;
+  max-width: 500px;
+  margin: auto;
+}
+video {
+  display: none;
+}
+canvas {
+  width: 100%;
+  border-radius: 12px;
+  transform: scaleX(-1);
+  background: #101a2d;
+}
+button {
+  background: #ff7518;
+  color: white;
+  border: 0;
+  padding: 15px 28px;
+  border-radius: 12px;
+  font-size: 17px;
+  font-weight: bold;
+  margin: 12px;
+}
+#status { color: #52ff9a; }
+</style>
+</head>
+
+<body>
+
+<h1>🥷 NINJA JUTSU</h1>
+<p>Hand Sign Power System</p>
+
+<div class="box">
+  <h3>📷 Hand Tracking Camera</h3>
+
+  <div class="camera">
+    <video id="video" playsinline></video>
+    <canvas id="canvas" width="640" height="480"></canvas>
+  </div>
+
+  <button id="start">START CAMERA</button>
+
+  <h3 id="status">Camera is OFF</h3>
+  <h3>Hands Detected: <span id="hands">0</span></h3>
+  <h3>Jutsu: <span id="jutsu">Waiting...</span></h3>
+</div>
+
+<p>Make ninja hand signs in front of your camera!</p>
+
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/drawing_utils/drawing_utils.js"></script>
+
+<script>
+const video = document.getElementById("video");
+const canvas = document.getElementById("canvas");
+const ctx = canvas.getContext("2d");
+
+const statusText = document.getElementById("status");
+const handsText = document.getElementById("hands");
+const jutsuText = document.getElementById("jutsu");
+const startButton = document.getElementById("start");
+
+let camera = null;
+let tracker = null;
+
+function onResults(results) {
+  ctx.save();
+  ctx.clearRect(0, 0, 640, 480);
+
+  ctx.drawImage(results.image, 0, 0, 640, 480);
+
+  const detected = results.multiHandLandmarks || [];
+
+  handsText.textContent = detected.length;
+
+  for (const landmarks of detected) {
+    drawConnectors(
+      ctx, landmarks, HAND_CONNECTIONS,
+      {color: "#00e5ff", lineWidth: 4}
+    );
+
+    drawLandmarks(
+      ctx, landmarks,
+      {color: "#ff9800", lineWidth: 2, radius: 4}
+    );
+  }
+
+  if (detected.length === 2) {
+    jutsuText.textContent = "Two-Hand Chakra Ready!";
+  } else if (detected.length === 1) {
+    jutsuText.textContent = "Waiting for second hand...";
+  } else {
+    jutsuText.textContent = "Waiting for hand signs...";
+  }
+
+  ctx.restore();
+}
+
+startButton.onclick = async function() {
+  try {
+    startButton.disabled = true;
+    statusText.textContent = "Starting camera...";
+
+    tracker = new Hands({
+      locateFile: (file) =>
+        `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+    });
+
+    tracker.setOptions({
+      maxNumHands: 2,
+      modelComplexity: 1,
+      minDetectionConfidence: 0.6,
+      minTrackingConfidence: 0.6
+    });
+
+    tracker.onResults(onResults);
+
+    const stream = await navigator.mediaDevices.getUserMedia({
+      video: {
+        facingMode: "user",
+        width: 640,
+        height: 480
+      },
+      audio: false
+    });
+
+    video.srcObject = stream;
+    await video.play();
+
+    camera = new Camera(video, {
+      onFrame: async () => {
+        await tracker.send({image: video});
+      },
+      width: 640,
+      height: 480
+    });
+
+    await camera.start();
+
+    statusText.textContent = "🔥 CAMERA ACTIVE!";
+    startButton.textContent = "CAMERA STARTED";
+
+  } catch (error) {
+    statusText.textContent = "Camera error: " + error.message;
+    startButton.disabled = false;
+  }
+};
+</script>
+
+</body>
+</html>
